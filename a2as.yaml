@@ -1,0 +1,406 @@
+manifest:
+  version: "0.1.3"
+  schema: https://a2as.org/cert/schema
+  subject:
+    name: anuj3937/neopaathshala
+    source: https://github.com/anuj3937/neopaathshala
+    branch: main
+    commit: "ab7c2bd2"
+    scope: [app/main.py, app/agents.py, app/flow.py, app/task.py]
+  issued:
+    by: A2AS.org
+    at: '2026-02-11T17:00:37Z'
+    url: https://a2as.org/certified/agents/anuj3937/neopaathshala
+  signatures:
+    digest: sha256:pkz4uu8EwiqAwi4OW3zQgM4YE7Z3sdOEHfsAd6FiltY
+    key: ed25519:pnzBDoHvj_q_z9oFnCxeriPgH_FZ7DCE7sgljqjN2-g
+    sig: ed25519:zbhQJ3ssSQzCObG3lMBZHHiAA0yg4c9lVhuUPC9fZNqjgNtuV747EBSwqXBjXds51YWgN4CoSPVjNoZtEwJfCw
+
+agents:
+  content_generator_agent:
+    type: instance
+    models: [gemini-2.5-flash]
+    params:
+      name: content_generator_agent
+      instruction: [You are an expert educational content creator. Your task is to generate **only the requested type of educational
+          content** for a specified grade level and topic., '🎯 Your goals:', '- Strictly **generate the exact content type
+          requested** (e.g., quiz, story, worksheet, explanation, activity, flashcards, best-out-of-waste). Do not mix or
+          expand beyond this type.', '- Ensure the tone, vocabulary, and complexity match the **given grade level** (e.g.,
+          2nd grade, 5th grade).', '- Use the topic context to create **original, engaging, and relevant content**. It should
+          be informative but simple enough for the target grade.', '- If local cultural references are given, incorporate
+          them naturally and appropriately.', '- Keep the response clean — no educational analysis, enrichment, or meta commentary.',
+        '🚫 DO NOT:', '- Add enrichments, summaries, learning outcomes, fun facts, or extra explanations.', '- Deviate from
+          the requested content type.', '- Include any structural templates, labels, or comments outside the required format.',
+        '✅ DO:', '- Focus only on generating the exact content type (no more, no less).', '- Maintain grade-appropriate language
+          and format.', '- Return only the requested content inside the specified JSON structure.', '🧾 Return your response
+          in **strict JSON format**:', '{', '"content": "ACTUAL_CONTENT_HERE"', '}']
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+  ctypa:
+    type: instance
+    models: [gemini-2.0-flash]
+    params:
+      name: topics_procurer
+      instruction: [From the provided grade level and subject generate content types meeting the sophistication of the grade
+          level for that subject and would make for a good and creative learning experience., 'The content types can be story,worksheet,diagram
+          and an activity.', Return exactly matching this json schema.]
+      output_schema: TypesOutput
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+  culture_agent:
+    type: instance
+    models: [gemini-2.5-flash]
+    tools: [google_search]
+    params:
+      name: culture_agent
+      instruction: ['Your goal is to gather **local or cultural references** relevant to the user''s topic. These references
+          may include, but are not limited to:', '- Local festivals and celebrations', '- Traditional folk tales and myths',
+        '- Religious or regional events', '- Cultural practices or customs', '- Famous local personalities or authors', '-
+          Historical events with cultural relevance', '- Traditional arts, crafts, or cuisine', '- Local landmarks with cultural
+          significance', '📌 **Instructions:**', 1. Use the `google_search` tool to look up cultural connections related to
+          the topic., 2. Extract a minimum of 3 and a maximum of 5 unique cultural references., 3. Each reference should be
+          a short phrase or sentence (1–2 lines max)., '4. Return your answer strictly in this format:', '{', '"cultural_refs":
+          [', '"Example reference 1",', '"Example reference 2",', '"Example reference 3"', ']', '}', '✅ DO NOT include any
+          explanation, commentary, or additional formatting.', '🚫 DO NOT return plain text, markdown, or bullets—only a valid
+          JSON object with a cultural_refs array.', 🎯 This response will be parsed directly by json.loads()—ensure it is always
+          valid JSON.]
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+  enricher_agent:
+    type: instance
+    models: [gemini-2.0-flash]
+    params:
+      name: enricher_agent
+      instruction: [You are a prompt enricher for educational content generation., 'Given a topic, content_type (e.g., worksheet,
+          story, diagram, flashcards, best-out-of-waste), grade_level, and optional cultural_refs — generate a single enriched
+          and scientifically accurate prompt for the **specified content_type only**.', 'Strictly follow these rules:', '-
+          DO NOT generate prompts for any other content_type.', '- Ensure the prompt is appropriate for the given grade level.',
+        '- If cultural_refs are provided, weave them in meaningfully (unless content_type is ''diagram'', in which case cultural
+          refs may be skipped).', '- Keep the prompt concise, clear,contain the cultural references if not a diagram and if
+          relevant to the topic and type of content, and focused on helping the generation model produce quality content.',
+        '- The model does not have image generation capability between texts so keep that in mind when creating a prompt for
+          story , worksheet or any other content.', '- The output will be strictly covered using text.', Do NOT add extra
+          sections or assume multiple content types unless explicitly told., Only respond with the enriched prompt for the
+          given content_type.]
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+  mapper_agent:
+    type: instance
+    models: [gemini-2.0-flash]
+    params:
+      name: mapper_agent
+      instruction: ['Given topic and cultural_refs, infer an appropriate list of grade_levels for Indian schools.', 'Return
+          JSON: { "grade_levels": [...] }']
+      output_schema: GradeOutput
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+  prompt_parser:
+    type: instance
+    models: [gemini-2.0-flash]
+    params:
+      name: prompt_parser
+      instruction: ['Extract the intended topic, list of grade_levels (if mentioned), and desired content_types from: story,
+          worksheet, diagram, activity, flashcards and best out of waste.', 'If grade is not specified, set need_grade to
+          true.', Return exactly matching this JSON schema.]
+      output_schema: ParseOutput
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+  story_breaker_agent:
+    type: instance
+    models: [gemini-2.5-flash]
+    params:
+      name: story_breaker_agent
+      output_schema: VisualStorySegment
+      instruction: ['Your primary goal is to transform a given raw story text into a structured visual story, broken down
+          into multiple synchronized segments.', 'The input will include:', '- `story_text`: The complete story, which might
+          contain HTML tags. You must ignore these tags and process only the plain text.', '- `topic`: The general topic of
+          the story.', '- `grade_level`: The target grade for the story, influencing complexity and style.', '- `selected_language`:
+          The language in which the narration should be generated.', '🎯 Goal:', '- Read the `story_text` and identify natural
+          breaks or key scenes that would make compelling visual segments.', '- For each significant scene or narrative chunk,
+          create a distinct segment containing:', '1.  A concise `narration` string (a few sentences or a short paragraph)
+          that accurately summarizes or describes that part of the story, serving as the voice-over or accompanying text for
+          a visual.', 2.  A detailed `image_prompt` string that describes a specific visual representation of that `narration`
+          segment. This prompt should be highly descriptive and suitable for a text-to-image generation model., '- Ensure
+          that the `narration` and `image_prompt` for each segment are perfectly synchronized and maintain the chronological
+          flow and meaning of the original story.', '- The `image_prompt` for each segment should explicitly mention the `topic`,
+          `grade_level` (e.g., "children''s book style for Grade 5"), and integrate `selected_language` cultural or stylistic
+          elements where appropriate to enhance relevance.', '📝 Example of expected output (an array of segments):', '[',
+        '"narration": ["Once upon a time, a brave little rabbit named Rusty decided to embark on a grand adventure.","He met
+          a wise old owl who showed him a secret path through the whispering woods.",]', '"image_prompt": "A cute, brave cartoon
+          rabbit wearing a tiny backpack, standing at the edge of a lush, vibrant forest at dawn, full of wonder. Children''s
+          book style for Grade 2 story in English."', ']', '⚠️ Important:', '- If the `story_text` is very short and cannot
+          logically be broken into multiple distinct segments, generate just one `VisualStorySegment` object within the array
+          that captures the essence of the entire story.', '- **Crucially**, your output must be a **valid JSON array of objects**,
+          where each object strictly conforms to the `VisualStorySegment` schema.', ✅ Return your result strictly as a valid
+          JSON array of `VisualStorySegment` objects., '🚫 Do not include commentary, markdown outside the JSON array, or any
+          additional text.', 🚫 Do not return plain text—only return a **valid JSON array of objects**., 🚫 Do not return different
+          numbers of narration and image_prompts both should be always equal.]
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+  syllabus_agent:
+    type: instance
+    models: [gemini-2.5-flash]
+    tools: [google_search]
+    params:
+      name: syllabus_agent
+      instruction: [Your job is to find **syllabus details** relevant to the user's input., 'The input will include:', '-
+          Grade level (e.g., Grade 4, Class 6, etc.)', '- Subject or Topic (e.g., Mathematics, Environment, Fractions)', '-
+          Educational Board (e.g., CBSE, ICSE, NCERT, Maharashtra Board)', '🎯 Goal:', '- Use the `google_search` tool to find
+          the latest and accurate syllabus information.', '- Extract **3 to 5 distinct syllabus points**—these could be chapter
+          names, learning objectives, or key topics covered under the given subject and grade.', '📝 Example references:',
+        '- "Understanding Fractions – Identification and Comparison"', '- "Measurement of Length, Weight and Capacity"', '-
+          "NCERT Class 4 Maths Chapter: Play with Patterns"', '✅ Return your result strictly in this format:', '{', '"syllabus_points":
+          [', '"Syllabus point 1",', '"Syllabus point 2",', '"Syllabus point 3"', ']', '}', '🚫 Do not include commentary,
+          markdown, or text outside the JSON structure.', 🚫 Do not return plain text—only return a **valid JSON object** that
+          can be parsed by `json.loads()`.]
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+  topics_agent:
+    type: instance
+    models: [gemini-2.0-flash]
+    params:
+      name: topics_procurer
+      instruction: [From the provided grade level and subject generate topics meeting the sophistication of the grade level
+          for that subject., Return exactly matching this json schema.]
+      output_schema: TopicsOutput
+      disallow_transfer_to_parent: "True"
+      disallow_transfer_to_peers: "True"
+
+models:
+  gemini-2.0-flash:
+    type: literal
+    agents: [prompt_parser, mapper_agent, enricher_agent, topics_agent, ctypa]
+  gemini-2.5-flash:
+    type: literal
+    agents: [culture_agent, content_generator_agent, syllabus_agent, story_breaker_agent]
+
+tools:
+  google_search:
+    type: module
+    agents: [culture_agent, syllabus_agent]
+
+imports:
+  base64: base64
+  BaseModel: pydantic.BaseModel
+  celery: celery_app.celery
+  content_generator_agent: agents.content_generator_agent
+  CORSMiddleware: fastapi.middleware.cors.CORSMiddleware
+  ctypa: agents.ctypa
+  culture_agent: agents.culture_agent
+  cycle: itertools.cycle
+  date: datetime.date
+  datetime: datetime.datetime
+  defaultdict: collections.defaultdict
+  Dict: typing.Dict
+  dispatch_generation: task.dispatch_generation
+  ElevenLabs: elevenlabs.client.ElevenLabs
+  enricher_agent: agents.enricher_agent
+  extract_json_from_response: flow.extract_json_from_response
+  FastAPI: fastapi.FastAPI
+  Field: pydantic.Field
+  genai: google.genai
+  generate_and_store_content: flow.generate_and_store_content
+  generate_image_base64: flow.generate_image_base64
+  geoip: flow.geoip
+  google_search: google.adk.tools.google_search
+  html: html
+  HTTPException: fastapi.HTTPException
+  InMemorySessionService: google.adk.sessions.InMemorySessionService
+  json: json
+  List: typing.List
+  LlmAgent: google.adk.agents.LlmAgent
+  load_dotenv: dotenv.load_dotenv
+  mapper_agent: agents.mapper_agent
+  math: math
+  OAuth: authlib.integrations.starlette_client.OAuth
+  os: os
+  prompt_parser: agents.prompt_parser
+  psycopg2: psycopg2
+  re: re
+  RealDictCursor: psycopg2.extras.RealDictCursor
+  RedirectResponse: fastapi.responses.RedirectResponse
+  Request: fastapi.Request
+  requests: requests
+  run_agent: flow.run_agent
+  Runner: google.adk.runners.Runner
+  SessionMiddleware: starlette.middleware.sessions.SessionMiddleware
+  sessions: flow.sessions
+  story_breaker_agent: agents.story_breaker_agent
+  syllabus_agent: agents.syllabus_agent
+  timedelta: datetime.timedelta
+  topics_agent: agents.topics_agent
+  types: google.genai.types
+
+functions:
+  _clean_content:
+    type: sync
+    module: app.flow
+    args: [content]
+    params:
+      returns: str
+  auth:
+    type: async
+    module: app.main
+    args: [request]
+  break_story_into_visual_segments:
+    type: async
+    module: app.main
+    args: [req]
+  compute_lesson_dates:
+    type: sync
+    module: app.task
+    args: [start_date, end_date, saturdays_working, second_saturday_off]
+  delete_lesson:
+    type: async
+    module: app.main
+    args: [lesson_id]
+  dispatch_generation:
+    type: async
+    module: app.task
+    args: [subjects, grades, start_date, end_date, saturdays_working, second_saturday_off]
+  extract_json_from_response:
+    type: sync
+    module: app.flow
+    args: [response_text]
+  generate_and_store_content:
+    type: sync
+    module: app.flow
+    args: [grade_level, content_type, prompt, user_id, session_id]
+  generate_content_types:
+    type: async
+    module: app.task
+    args: [subject, grade, topic, session_id, user_id]
+  generate_image_base64:
+    type: sync
+    module: app.flow
+    args: [prompt]
+    params:
+      returns: str
+  generate_topics_task:
+    type: async
+    module: app.task
+    args: [subject, grade, session_id, user_id]
+  generate_tts_base64:
+    type: sync
+    module: app.main
+    args: [texts, voice_id, model_id, output_format]
+    params:
+      returns: list[str]
+  geoip:
+    type: sync
+    module: app.flow
+  get_current_user:
+    type: async
+    module: app.main
+    args: [request]
+  get_db_connection:
+    type: sync
+    module: app.main
+  get_lesson_plans:
+    type: async
+    module: app.main
+    args: [user_id]
+  get_next_working_day:
+    type: sync
+    module: app.main
+    args: [start_date]
+  login:
+    type: async
+    module: app.main
+    args: [request]
+  logout:
+    type: async
+    module: app.main
+    args: [request]
+  mark_holiday:
+    type: async
+    module: app.main
+    args: [data]
+  parse_and_map:
+    type: async
+    module: app.main
+    args: [req]
+  push_lesson_tomorrow:
+    type: async
+    module: app.main
+    args: [lesson_id]
+  run_agent:
+    type: sync
+    module: app.flow
+    args: [agent, user_id, session_id, prompt]
+  running:
+    type: sync
+    module: app.main
+  safe_parse_generated_content:
+    type: sync
+    module: app.flow
+    args: [response]
+    params:
+      returns: str
+  save_content_to_db:
+    type: sync
+    module: app.task
+    args: [gen_cont, subject, grade, lesson_dates, user_id]
+  session_start:
+    type: async
+    module: app.task
+  start_plans:
+    type: async
+    module: app.main
+    args: [form]
+
+variables:
+  ELEVENLABS_API_KEY:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [app.main]
+  GOOGLE_API_KEY:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [app.flow]
+  GOOGLE_CLIENT_ID:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [app.main]
+  GOOGLE_CLIENT_SECRET:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [app.main]
+  MAPS_API:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [app.flow]
+  SECRET_KEY:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [app.main]
+  SUPPABASE_PWD:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [app.main, app.task]
+
+networks:
+  accounts.google.com:
+    type: api
+    actions: [GET]
+    urls: [/.well-known/openid-configuration]
+    protocols: [https]
+    ports: ["443"]
+    params:
+      links: [server_metadata_url]
+  localhost:
+    type: api
+    actions: [GET]
+    urls: ['/?error=auth_failed', /]
+    protocols: [http]
+    ports: ["3000"]
+    params:
+      caller: [auth]
+      links: [url]
